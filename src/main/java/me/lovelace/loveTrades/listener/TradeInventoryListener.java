@@ -87,9 +87,9 @@ public class TradeInventoryListener implements Listener {
         int myXp     = isLeft ? TradeInventory.LEFT_XP_SLOT     : TradeInventory.RIGHT_XP_SLOT;
 
         if (inMySlots) {
-            // Allow — reset the other side's ready NOW (before the change lands); only the
+            // Allow — reset both sides' ready NOW (before the change lands); only the
             // info refresh is deferred to the post-tick check
-            tradeManager.resetOtherReady(session, isLeft);
+            tradeManager.resetReady(session);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (session.getState() == TradeState.ACTIVE) {
                     tradeManager.handleItemChange(session, isLeft);
@@ -143,7 +143,7 @@ public class TradeInventoryListener implements Listener {
         }
 
         // Valid drag in own slots — reset ready synchronously, defer the info refresh
-        tradeManager.resetOtherReady(session, isLeft);
+        tradeManager.resetReady(session);
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (session.getState() == TradeState.ACTIVE) {
                 tradeManager.handleItemChange(session, isLeft);
@@ -243,7 +243,7 @@ public class TradeInventoryListener implements Listener {
     }
 
     private void scheduleItemChange(TradeSession session, boolean isLeft) {
-        tradeManager.resetOtherReady(session, isLeft);
+        tradeManager.resetReady(session);
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (session.getState() == TradeState.ACTIVE) {
                 tradeManager.handleItemChange(session, isLeft);
