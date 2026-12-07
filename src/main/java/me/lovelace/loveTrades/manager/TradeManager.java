@@ -521,12 +521,7 @@ public class TradeManager {
         if (isLeft) session.setXpLeft(next);
         else        session.setXpRight(next);
 
-        for (boolean side : new boolean[] {true, false}) {
-            if (session.isReadyOf(side)) {
-                session.setReady(side, false);
-                TradeInventory.updateStatusSlot(session.getInventory(), side, false);
-            }
-        }
+        dropReady(session, (side, ready) -> TradeInventory.updateStatusSlot(session.getInventory(), side, ready));
 
         Player left  = Bukkit.getPlayer(session.getPlayerLeft());
         Player right = Bukkit.getPlayer(session.getPlayerRight());
@@ -537,15 +532,26 @@ public class TradeManager {
     // ── Item change handler ────────────────────────────────────────────────────
 
     /**
-     * Synchronously drops the other side's ready flag. Must run inside the click handler,
-     * before the change is applied, so the other player can never confirm (or start the
-     * countdown on) an offer they have not seen. Only the info refresh stays deferred.
+     * Synchronously drops the ready flag of BOTH sides. Must run inside the click handler,
+     * before the change is applied, so nobody can confirm (or start the countdown on) an
+     * offer they have not seen. Only the info refresh stays deferred.
+     *
+     * <p>The changer's own flag is dropped too: they confirmed the offer as it was, and keeping that
+     * confirmation across their own edit let a stale "ready" ride along with a different offer. This
+     * matches the experience-offer path ({@code adjustXp}), which already reset both sides.
      */
-    public void resetOtherReady(TradeSession session, boolean changerIsLeft) {
+    public void resetReady(TradeSession session) {
         session.touch();
-        if (session.isReadyOf(!changerIsLeft)) {
-            session.setReady(!changerIsLeft, false);
-            TradeInventory.updateStatusSlot(session.getInventory(), !changerIsLeft, false);
+        dropReady(session, (left, ready) -> TradeInventory.updateStatusSlot(session.getInventory(), left, ready));
+    }
+
+    /** Clears every raised ready flag and reports each side that changed; no Bukkit access, so it is unit-testable. */
+    static void dropReady(TradeSession session, java.util.function.BiConsumer<Boolean, Boolean> onDropped) {
+        for (boolean left : new boolean[] {true, false}) {
+            if (session.isReadyOf(left)) {
+                session.setReady(left, false);
+                onDropped.accept(left, false);
+            }
         }
     }
 
