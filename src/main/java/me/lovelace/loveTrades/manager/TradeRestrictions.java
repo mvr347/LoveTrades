@@ -77,15 +77,18 @@ public class TradeRestrictions {
      * из игроков снимает ограничение для этой пары.
      */
     public long remainingCooldownSeconds(Player first, Player second) {
-        int cooldown = config.getPairCooldownSeconds();
-        if (cooldown <= 0) return 0L;
-        if (first.hasPermission(BYPASS_COOLDOWN) || second.hasPermission(BYPASS_COOLDOWN)) return 0L;
-
+        // Main thread only (LoveCore.bypassing contract). The unified bypass joins the existing permission.
+        boolean bypass = first.hasPermission(BYPASS_COOLDOWN) || second.hasPermission(BYPASS_COOLDOWN)
+                || dev.lovelace.lovecore.api.LoveCore.bypassing(first)
+                || dev.lovelace.lovecore.api.LoveCore.bypassing(second);
         Long last = lastTradeAt.get(pairKey(first.getUniqueId(), second.getUniqueId()));
-        if (last == null) return 0L;
+        return remainingSeconds(config.getPairCooldownSeconds(), last, System.currentTimeMillis(), bypass);
+    }
 
-        long elapsed = System.currentTimeMillis() - last;
-        long remaining = cooldown * 1000L - elapsed;
+    /** Pure cooldown arithmetic: 0 when disabled, bypassed, never traded, or already expired. */
+    static long remainingSeconds(int cooldownSeconds, Long lastTradeMillis, long nowMillis, boolean bypass) {
+        if (cooldownSeconds <= 0 || bypass || lastTradeMillis == null) return 0L;
+        long remaining = cooldownSeconds * 1000L - (nowMillis - lastTradeMillis);
         return remaining <= 0 ? 0L : (remaining + 999L) / 1000L;
     }
 
@@ -172,9 +175,13 @@ public class TradeRestrictions {
      * (в конфиге отключён или у игрока есть обход).
      */
     public int effectiveStackLimit(Player player) {
-        int limit = config.getMaxStacksPerSide();
-        if (limit <= 0) return 0;
-        if (player != null && player.hasPermission(BYPASS_STACK_LIMIT)) return 0;
-        return limit;
+        boolean bypass = player != null && (player.hasPermission(BYPASS_STACK_LIMIT)
+                || dev.lovelace.lovecore.api.LoveCore.bypassing(player));
+        return stackLimit(config.getMaxStacksPerSide(), bypass);
+    }
+
+    /** Pure limit resolution: 0 means unlimited. */
+    static int stackLimit(int configured, boolean bypass) {
+        return configured <= 0 || bypass ? 0 : configured;
     }
 }
