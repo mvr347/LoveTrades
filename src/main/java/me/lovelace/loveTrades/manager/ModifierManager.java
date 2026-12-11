@@ -64,7 +64,10 @@ public class ModifierManager {
      * Returns 0 if lovetrades.bypass.tax is set (extraModifier is also suppressed in that case).
      */
     public double getEffectiveTax(Player receiver, double extraModifier) {
-        if (receiver.hasPermission("lovetrades.bypass.tax")) return 0.0;
+        // The tax is a fee, so the unified LoveCore bypass lifts it like the permission does (main thread).
+        boolean bypass = receiver.hasPermission("lovetrades.bypass.tax")
+                || dev.lovelace.lovecore.api.LoveCore.bypassing(receiver);
+        if (bypass) return 0.0;
         double groupTax  = resolveGroupTax(receiver);
         double playerTax = playerTaxCache.getOrDefault(receiver.getUniqueId(), 0.0);
         return groupTax + playerTax + extraModifier;
