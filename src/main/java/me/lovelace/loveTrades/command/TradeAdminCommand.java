@@ -81,7 +81,7 @@ public class TradeAdminCommand implements CommandExecutor, TabCompleter {
                 double playerTax = modifiers.getPlayerTax(targetUuid);
                 double groupTax  = online != null ? modifiers.getEffectiveTax(online) - playerTax : 0.0;
                 sender.sendMessage(legacy(String.format(
-                    "&eИгрок &f%s &e— групповой: &f%.1f%% &e| индивидуальный: &f%.1f%% &e| итог: &f%.1f%%",
+                    "&eИгрок &f%s &e— уровень и группа: &f%.1f%% &e| индивидуальный: &f%.1f%% &e| итог: &f%.1f%%",
                     target, groupTax, playerTax, groupTax + playerTax)));
             }
             case "set" -> {

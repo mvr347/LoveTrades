@@ -57,6 +57,15 @@ public class ConfigManager {
         return list.stream().mapToInt(Integer::intValue).toArray();
     }
 
+    /** Tax percent for politeness steps 0..6 (Изгой .. Идеально); Изгой pays its rate whatever else applies. */
+    public double[] getTaxByPoliteness() {
+        List<Double> list = plugin.getConfig().getDoubleList("tax.by-politeness");
+        if (list.size() != DEFAULT_TAX_BY_POLITENESS.length) return DEFAULT_TAX_BY_POLITENESS.clone();
+        return list.stream().mapToDouble(Double::doubleValue).toArray();
+    }
+
+    static final double[] DEFAULT_TAX_BY_POLITENESS = {75, 30, 25, 20, 15, 10, 5};
+
     /** Levels added or removed by a Shift-click on the XP button. */
     public int getXpShiftStep() {
         return Math.max(1, plugin.getConfig().getInt("settings.xp-shift-step", 5));
