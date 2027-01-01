@@ -313,14 +313,12 @@ public class TradeManager {
         double leftTax  = modifiers.getEffectiveTax(left,  allyMod);
         double rightTax = modifiers.getEffectiveTax(right, allyMod);
 
-        // Единый налог LoveCore считается по получателю — тот же принцип, что и rightTax/leftTax
-        // выше (получатель платит за свою же ставку, не за чужую).
-        List<ItemStack> itemsForRight = applyCoinTax(leftOffer,  applyItemTax(leftOffer,  rightTax), right.getUniqueId());
-        List<ItemStack> itemsForLeft  = applyCoinTax(rightOffer, applyItemTax(rightOffer, leftTax),  left.getUniqueId());
+        List<ItemStack> itemsForRight = ModifierManager.taxItems(leftOffer,  rightTax);
+        List<ItemStack> itemsForLeft  = ModifierManager.taxItems(rightOffer, leftTax);
 
         // XP levels: left offers xpLeft to right, right offers xpRight to left
-        int xpForRight = modifiers.applyXpTax(session.getXpLeft(),  rightTax);
-        int xpForLeft  = modifiers.applyXpTax(session.getXpRight(), leftTax);
+        int xpForRight = ModifierManager.applyXpTax(session.getXpLeft(),  rightTax);
+        int xpForLeft  = ModifierManager.applyXpTax(session.getXpRight(), leftTax);
 
         TradePreCompleteEvent preEvent = new TradePreCompleteEvent(
             session, itemsForLeft, itemsForRight, xpForLeft, xpForRight);
@@ -747,65 +745,6 @@ public class TradeManager {
             }
         }
         return items;
-    }
-
-    private List<ItemStack> applyItemTax(List<ItemStack> items, double effectiveTax) {
-        List<ItemStack> result = new ArrayList<>();
-        for (ItemStack item : items) {
-            if (item.getMaxStackSize() == 1) {
-                // Unstackable items (weapons, armour, tools, etc.) always transfer 1:1
-                result.add(item.clone());
-            } else {
-                int newAmount = modifiers.applyItemTax(item.getAmount(), effectiveTax);
-                if (newAmount > 0) {
-                    ItemStack copy = item.clone();
-                    copy.setAmount(newAmount);
-                    result.add(copy);
-                }
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Поверх обычного {@link #applyItemTax}, применяет единый налог LoveCore к монетам
-     * (LoveCore.LoveEconomy) в предложении — по ставке {@link dev.lovelace.lovecore.api.economy.TaxOracle#tradeRate(UUID)}
-     * получателя (смягчённая для сделок между игроками, кроме ужасной вежливости). Не трогает
-     * обычные предметы — только стеки, которые экономика ядра распознаёт как монету. Не
-     * изменяет ничего, если LoveCore/TaxOracle/LoveEconomy недоступны.
-     */
-    private List<ItemStack> applyCoinTax(List<ItemStack> original, List<ItemStack> taxed, UUID receiverId) {
-        var economyOpt = dev.lovelace.lovecore.api.LoveCore.service(dev.lovelace.lovecore.api.economy.LoveEconomy.class);
-        var taxOpt = dev.lovelace.lovecore.api.LoveCore.service(dev.lovelace.lovecore.api.economy.TaxOracle.class);
-        if (economyOpt.isEmpty() || taxOpt.isEmpty()) {
-            return taxed;
-        }
-        var economy = economyOpt.get();
-        var tax = taxOpt.get();
-
-        // Coin tax is computed from the ORIGINAL offered amount (never from an already
-        // modified stack) and can only lower what the item tax left, never raise it.
-        int originalCoins = 0;
-        for (ItemStack item : original) {
-            if (economy.isCoin(item)) originalCoins += item.getAmount();
-        }
-        long allowed = originalCoins > 0 ? tax.applyTradePayout(receiverId, originalCoins) : 0;
-
-        List<ItemStack> result = new ArrayList<>();
-        for (ItemStack item : taxed) {
-            if (!economy.isCoin(item)) {
-                result.add(item);
-                continue;
-            }
-            int amount = (int) Math.min(item.getAmount(), allowed);
-            allowed -= amount;
-            if (amount > 0) {
-                ItemStack copy = item.clone();
-                copy.setAmount(amount);
-                result.add(copy);
-            }
-        }
-        return result;
     }
 
     private void giveItems(Player player, List<ItemStack> items) {

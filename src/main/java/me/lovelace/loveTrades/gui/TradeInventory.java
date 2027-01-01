@@ -190,40 +190,43 @@ public final class TradeInventory {
         double leftTax  = left  != null ? ModifierManager.clampRate(mods.getEffectiveTax(left,  allyMod)) : 0.0;
         double rightTax = right != null ? ModifierManager.clampRate(mods.getEffectiveTax(right, allyMod)) : 0.0;
 
-        int leftCount  = countItems(inv, session.getSlotsOf(true));
-        int rightCount = countItems(inv, session.getSlotsOf(false));
-
-        List<String> leftLore = new ArrayList<>();
-        leftLore.add("&7Предметов: &f" + leftCount + " ед.");
-        leftLore.add("&7Опыт: &f" + session.getXpLeft() + " ур.");
-        leftLore.add("&7Партнёр получит: &f" + ModifierManager.applyXpTax(session.getXpLeft(), rightTax) + " ур.");
-        leftLore.add("&7Налог получателя: &c" + String.format("%.1f%%", rightTax));
-        if (session.isAllyBonus()) leftLore.add(String.format("&6Союз: &a%.1f%% &6к налогу", allyBonusPercent));
-
-        ItemStack leftInfo = makeInfoBook("&6Ваше предложение", leftLore);
+        String leftName  = left  != null ? left.getName()  : "?";
+        String rightName = right != null ? right.getName() : "?";
+        List<String> leftLore = offerLore(inv, session.getSlotsOf(true), session.getXpLeft(), rightName, rightTax,
+                session.isAllyBonus(), allyBonusPercent);
+        ItemStack leftInfo = makeInfoBook("&6Предложение " + leftName, leftLore);
         for (int s : LEFT_INFO_SLOTS) inv.setItem(s, leftInfo);
 
-        List<String> rightLore = new ArrayList<>();
-        rightLore.add("&7Предметов: &f" + rightCount + " ед.");
-        rightLore.add("&7Опыт: &f" + session.getXpRight() + " ур.");
-        rightLore.add("&7Вы получите: &f" + ModifierManager.applyXpTax(session.getXpRight(), leftTax) + " ур.");
-        rightLore.add("&7Налог получателя: &c" + String.format("%.1f%%", leftTax));
-        if (session.isAllyBonus()) rightLore.add(String.format("&6Союз: &a%.1f%% &6к налогу", allyBonusPercent));
-
-        ItemStack rightInfo = TradeHeads.head(TradeHeads.INFO_PARTNER, "&6Предложение партнёра", rightLore);
+        List<String> rightLore = offerLore(inv, session.getSlotsOf(false), session.getXpRight(), leftName, leftTax,
+                session.isAllyBonus(), allyBonusPercent);
+        ItemStack rightInfo = TradeHeads.head(TradeHeads.INFO_PARTNER, "&6Предложение " + rightName, rightLore);
         for (int s : RIGHT_INFO_SLOTS) inv.setItem(s, rightInfo);
+    }
+
+    private static List<String> offerLore(Inventory inv, int[] slots, int xp, String receiver, double receiverTax,
+                                          boolean allyBonus, double allyBonusPercent) {
+        List<ItemStack> offer = new ArrayList<>();
+        for (int s : slots) {
+            ItemStack item = inv.getItem(s);
+            if (item != null && item.getType() != Material.AIR) offer.add(item);
+        }
+        List<String> lore = new ArrayList<>();
+        lore.add("&7Предметов: &f" + amount(offer) + " ед.");
+        lore.add("&7Опыт: &f" + xp + " ур.");
+        lore.add("&7" + receiver + " получит: &f" + amount(ModifierManager.taxItems(offer, receiverTax)) + " ед., "
+                + ModifierManager.applyXpTax(xp, receiverTax) + " ур.");
+        lore.add("&7Налог получателя: &c" + String.format("%.1f%%", receiverTax));
+        if (allyBonus) lore.add(String.format("&6Союз: &a%.1f%% &6к налогу", allyBonusPercent));
+        return lore;
     }
 
     public static boolean isLeftSlot(int rawSlot)  { return LEFT_SET.contains(rawSlot); }
     public static boolean isRightSlot(int rawSlot) { return RIGHT_SET.contains(rawSlot); }
     public static boolean isSeparatorSlot(int rawSlot) { return SEP_SET.contains(rawSlot); }
 
-    private static int countItems(Inventory inv, int[] slots) {
+    private static int amount(List<ItemStack> stacks) {
         int total = 0;
-        for (int s : slots) {
-            ItemStack item = inv.getItem(s);
-            if (item != null && item.getType() != Material.AIR) total += item.getAmount();
-        }
+        for (ItemStack stack : stacks) total += stack.getAmount();
         return total;
     }
 
